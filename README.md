@@ -1,36 +1,104 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Radar Competencia Printcolor
 
-## Getting Started
+Dashboard interactivo para vigilar la competencia directa de:
 
-First, run the development server:
+- `Editorial Numancia` frente a otras editoriales espanolas.
+- `Printcolor` frente a imprentas de libros en Espana.
+
+La v1 esta pensada como una base realista y util para decision interna. No intenta fingir una comparativa perfecta donde el mercado no publica suficiente detalle.
+
+## Alcance actual
+
+- Pais: `Espana`
+- Regla de precio: priorizar `sin IVA`
+- Promociones y cupones: se muestran `por separado`
+- Escenarios objetivo:
+  - `A5 · tapa blanda · laminado brillo`
+  - `A5 · tapa dura · laminado brillo`
+  - `A4 · tapa blanda · laminado brillo`
+  - `A4 · tapa dura · laminado brillo`
+- Baseline operativo de la v1 para capturas de imprenta:
+  - `50 ejemplares`
+  - `100 paginas interiores B/N`
+  - `cubierta color`
+
+## Que resuelve esta version
+
+- Separa claramente `Editoriales` e `Imprentas`.
+- Distingue entre:
+  - `precio confirmado`
+  - `precio parcial`
+  - `precio pendiente`
+- No mezcla `precio base` con `promociones`.
+- Marca cuando el `IVA no esta especificado`, evitando comparativas enganosas.
+- Prioriza informacion estrategica:
+  - claridad del pack
+  - amplitud de servicios
+  - visibilidad de canales de distribucion
+  - facilidad de automatizacion
+  - huecos de normalizacion
+
+## Competidores incluidos
+
+### Editoriales
+
+- `Editorial Numancia` (referencia interna)
+- `Letrame`
+- `Circulo Rojo`
+- `Punto Rojo Libros`
+- `Caligrama`
+
+### Imprentas
+
+- `Printcolor` (referencia interna)
+- `ImprimirMiLibro`
+- `Imprime Libros`
+- `CoolLibri`
+- `Podiprint` como benchmark de apoyo
+
+## Fuentes publicas ya integradas
+
+- [Printcolor calculadora](https://www.printcolorweb.com/printcolor/imprimir-libros-editoriales)
+- [Editorial Numancia packs](https://editorialnumancia.com/packs-de-autoedicion/)
+- [Editorial Numancia servicios](https://editorialnumancia.com/servicios-editoriales/)
+- [Letrame tarifas](https://letrame.com/publicar-un-libro-tarifas/)
+- [Letrame autopublicar](https://letrame.com/autopublicar-un-libro/)
+- [Circulo Rojo tarifas](https://editorialcirculorojo.com/tarifas-publicar-un-libro/)
+- [Punto Rojo tarifas](https://puntorojolibros.com/tarifas/)
+- [Caligrama guia PDF](https://www.caligramaeditorial.com/hubfs/Caligrama/Gu%C3%ADa%20Publicaci%C3%B3n%20v12.pdf?hsLang=es)
+- [ImprimirMiLibro configurador](https://www.imprimirmilibro.es/encarga_tu_libro/paso1/)
+- [Imprime Libros presupuestador](https://new.imprimelibros.com/presupuestador/)
+- [CoolLibri presupuesto](https://www.coollibri.es/presupuesto-a-medida)
+- [Podiprint](https://www.podiprint.com/)
+
+## Limitaciones conscientes
+
+- No todos los competidores publican `IVA`, `papel`, `acabado` y `encuadernacion` con el mismo nivel de detalle.
+- `Punto Rojo` y `Caligrama` estan incluidos estrategicamente, pero requieren una segunda fase de extraccion.
+- La comparativa de imprenta solo muestra `precios confirmados` cuando hay captura real homologable.
+- La dificultad principal del proyecto no es raspar HTML, sino `normalizar` equivalencias para que el ranking sea fiable.
+
+## Siguiente fase recomendada
+
+1. Automatizar `Printcolor`, `ImprimirMiLibro` y `CoolLibri` con navegador.
+2. Guardar snapshots mensuales de:
+   - precio
+   - papel
+   - acabado
+   - IVA
+   - promos
+3. Crear parser OCR/PDF para `Punto Rojo` y `Caligrama`.
+4. Generar un informe mensual con:
+   - cambios de precio
+   - cambios de servicio
+   - movimientos promocionales
+   - conclusion estrategica
+
+## Desarrollo local
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Abrir [http://localhost:3000](http://localhost:3000).
