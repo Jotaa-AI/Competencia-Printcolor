@@ -16,9 +16,11 @@
 # next.js
 /.next/
 /out/
+.playwright-cli/
 
 # production
 /build
+/output/
 
 # misc
 .DS_Store

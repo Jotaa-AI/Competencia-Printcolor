@@ -2,6 +2,10 @@
 
 import { useState } from "react";
 
+import type {
+  AnalysisStatus,
+  CompetitionAnalysisRun,
+} from "@/lib/analysis/types";
 import {
   automationMilestones,
   canonicalScenarios,
@@ -56,6 +60,18 @@ const automationLabels = {
   low: "Baja",
 } as const;
 
+const analysisStatusStyles: Record<AnalysisStatus, string> = {
+  ok: "border-emerald-600/25 bg-emerald-500/12 text-emerald-950",
+  warning: "border-amber-600/25 bg-amber-500/12 text-amber-950",
+  error: "border-rose-600/25 bg-rose-500/12 text-rose-950",
+};
+
+const analysisStatusLabels: Record<AnalysisStatus, string> = {
+  ok: "Activo",
+  warning: "Revisar",
+  error: "Error",
+};
+
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat("es-ES", {
     style: "currency",
@@ -74,6 +90,13 @@ function formatVat(vatMode: VatMode) {
   }
 
   return "IVA no especificado";
+}
+
+function formatDateTime(value: string) {
+  return new Intl.DateTimeFormat("es-ES", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
 }
 
 function combineCoverage(statuses: CoverageStatus[]) {
@@ -144,6 +167,16 @@ function CoveragePill({ status }: { status: CoverageStatus }) {
   );
 }
 
+function AnalysisPill({ status }: { status: AnalysisStatus }) {
+  return (
+    <span
+      className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] ${analysisStatusStyles[status]}`}
+    >
+      {analysisStatusLabels[status]}
+    </span>
+  );
+}
+
 function ServicePill({ status }: { status: ServiceStatus }) {
   return (
     <span
@@ -179,6 +212,9 @@ function EvidenceCard({ evidence }: { evidence: PriceEvidence }) {
 
 export function CompetitionDashboard() {
   const [analysisOpen, setAnalysisOpen] = useState(false);
+  const [analysisRun, setAnalysisRun] = useState<CompetitionAnalysisRun | null>(null);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [selectedScenarioId, setSelectedScenarioId] = useState(canonicalScenarios[0]?.id ?? "");
 
   const directEditorialCompetitors = editorialCompetitors.filter(
@@ -192,6 +228,31 @@ export function CompetitionDashboard() {
   ).length;
   const selectedScenario =
     canonicalScenarios.find((scenario) => scenario.id === selectedScenarioId) ?? canonicalScenarios[0];
+
+  async function handleAnalyzeCompetition() {
+    setAnalysisOpen(true);
+    setIsAnalyzing(true);
+    setAnalysisError(null);
+
+    try {
+      const response = await fetch("/api/analyze", {
+        method: "POST",
+      });
+
+      if (!response.ok) {
+        throw new Error(`La API devolvio ${response.status}`);
+      }
+
+      const data = (await response.json()) as CompetitionAnalysisRun;
+      setAnalysisRun(data);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "No se ha podido completar el analisis.";
+      setAnalysisError(message);
+    } finally {
+      setIsAnalyzing(false);
+    }
+  }
 
   return (
     <main className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-6 sm:px-6 lg:px-8">
@@ -228,13 +289,15 @@ export function CompetitionDashboard() {
             <div className="flex flex-wrap gap-3">
               <button
                 className="inline-flex items-center justify-center rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-white shadow-[0_12px_30px_rgba(181,51,27,0.28)] transition-transform hover:-translate-y-0.5"
-                onClick={() => setAnalysisOpen((value) => !value)}
+                onClick={handleAnalyzeCompetition}
                 type="button"
               >
-                Analizar competencia
+                {isAnalyzing ? "Analizando..." : "Analizar competencia"}
               </button>
               <span className="inline-flex items-center rounded-full border border-black/10 bg-white/85 px-4 py-3 text-sm text-[var(--muted)]">
-                Ultima revision de fuentes: {projectScope.updatedAt}
+                {analysisRun
+                  ? `Ultimo analisis ejecutado: ${formatDateTime(analysisRun.generatedAt)}`
+                  : `Ultima revision de fuentes base: ${projectScope.updatedAt}`}
               </span>
             </div>
 
@@ -311,34 +374,242 @@ export function CompetitionDashboard() {
 
       {analysisOpen ? (
         <section className="grid gap-4 rounded-[2rem] border border-black/8 bg-white/82 p-6 shadow-[0_18px_50px_rgba(35,28,18,0.08)] lg:grid-cols-4">
-          {strategicInsights.map((insight) => (
-            <article
-              className="rounded-3xl border border-black/7 bg-[var(--paper-strong)] p-5"
-              key={insight.id}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
-                  Insight
-                </span>
-                <span
-                  className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                    insight.impact === "high"
-                      ? "bg-[var(--accent)] text-white"
-                      : "bg-[var(--ink)]/10 text-[var(--ink)]"
-                  }`}
-                >
-                  {insight.impact === "high" ? "Impacto alto" : "Impacto medio"}
-                </span>
+          <div className="lg:col-span-4">
+            <SectionHeading
+              eyebrow="Analisis Vivo"
+              title="Resultado actualizado al pulsar Analizar competencia"
+              description="Este bloque ejecuta una pasada real sobre fuentes publicas y devuelve un snapshot util para operacion mensual. Printcolor ya cotiza en vivo los cuatro escenarios canonicos; el resto del mercado se valida por disponibilidad, precio estructurado o promo detectada."
+            />
+          </div>
+
+          {isAnalyzing ? (
+            <div className="lg:col-span-4 rounded-[1.7rem] border border-black/8 bg-[var(--paper-strong)] p-5 text-sm leading-7 text-[var(--muted)]">
+              Consultando calculadoras, tarifas y promos publicas. Esta pasada puede tardar unos segundos.
+            </div>
+          ) : null}
+
+          {analysisError ? (
+            <div className="lg:col-span-4 rounded-[1.7rem] border border-rose-600/15 bg-rose-500/8 p-5 text-sm leading-7 text-rose-950">
+              No se ha podido completar el analisis en vivo: {analysisError}
+            </div>
+          ) : null}
+
+          {analysisRun ? (
+            <>
+              <div className="rounded-3xl border border-black/7 bg-[var(--paper-strong)] p-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Ejecutado
+                </p>
+                <strong className="mt-2 block text-2xl text-[var(--foreground)]">
+                  {formatDateTime(analysisRun.generatedAt)}
+                </strong>
+                <p className="mt-2 text-sm text-[var(--muted)]">
+                  Duracion: {(analysisRun.durationMs / 1000).toFixed(1)} s
+                </p>
               </div>
-              <h3 className="mt-4 text-2xl leading-tight text-[var(--foreground)] [font-family:var(--font-display)]">
-                {insight.title}
-              </h3>
-              <p className="mt-3 text-sm leading-7 text-[var(--muted)]">{insight.finding}</p>
-              <p className="mt-4 rounded-2xl bg-white/75 p-4 text-sm leading-7 text-[var(--foreground)]">
-                {insight.recommendation}
-              </p>
-            </article>
-          ))}
+              <div className="rounded-3xl border border-black/7 bg-[var(--paper-strong)] p-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Fuentes revisadas
+                </p>
+                <strong className="mt-2 block text-3xl text-[var(--foreground)]">
+                  {analysisRun.summary.sourcesChecked}
+                </strong>
+                <p className="mt-2 text-sm text-[var(--muted)]">
+                  Paginas y calculadoras comprobadas en esta pasada.
+                </p>
+              </div>
+              <div className="rounded-3xl border border-black/7 bg-[var(--paper-strong)] p-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Cotizaciones capturadas
+                </p>
+                <strong className="mt-2 block text-3xl text-[var(--foreground)]">
+                  {analysisRun.summary.liveQuotesCaptured}
+                </strong>
+                <p className="mt-2 text-sm text-[var(--muted)]">
+                  Printcolor en vivo mas precios editoriales estructurados.
+                </p>
+              </div>
+              <div className="rounded-3xl border border-black/7 bg-[var(--paper-strong)] p-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Promos trazadas
+                </p>
+                <strong className="mt-2 block text-3xl text-[var(--foreground)]">
+                  {analysisRun.summary.promotionsTracked}
+                </strong>
+                <p className="mt-2 text-sm text-[var(--muted)]">
+                  Senales separadas del precio base.
+                </p>
+              </div>
+
+              <article className="lg:col-span-4 rounded-[1.7rem] border border-black/7 bg-[var(--paper-strong)] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                      Printcolor en vivo
+                    </p>
+                    <h3 className="mt-2 text-2xl text-[var(--foreground)] [font-family:var(--font-display)]">
+                      Los cuatro escenarios canonicos ya se cotizan automaticamente
+                    </h3>
+                  </div>
+                  <AnalysisPill status={analysisRun.printcolor.status} />
+                </div>
+
+                <div className="mt-5 grid gap-4 xl:grid-cols-4">
+                  {analysisRun.printcolor.scenarios.map((scenario) => (
+                    <div
+                      className="rounded-3xl border border-black/8 bg-white/80 p-4 shadow-[0_12px_30px_rgba(60,38,18,0.08)]"
+                      key={scenario.id}
+                    >
+                      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                        {scenario.label}
+                      </p>
+                      <strong className="mt-3 block text-3xl text-[var(--foreground)]">
+                        {formatCurrency(scenario.totalExVat)}
+                      </strong>
+                      <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
+                        Sin IVA · {scenario.quantity} ejemplares · {scenario.pages} paginas
+                      </p>
+                      <p className="mt-3 text-sm leading-7 text-[var(--foreground)]">
+                        {scenario.binding} · {scenario.paper} · {scenario.finish}
+                      </p>
+                      <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
+                        Unidad sin IVA: {formatCurrency(scenario.unitExVat)}
+                      </p>
+                      <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
+                        Total final: {formatCurrency(scenario.totalIncVat)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </article>
+
+              <article className="lg:col-span-2 rounded-[1.7rem] border border-black/7 bg-[var(--paper-strong)] p-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Editoriales monitorizadas
+                </p>
+                <div className="mt-5 space-y-4">
+                  {analysisRun.editorials.map((editorial) => (
+                    <div className="rounded-3xl bg-white/75 p-4" key={editorial.id}>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <h3 className="text-xl text-[var(--foreground)] [font-family:var(--font-display)]">
+                          {editorial.name}
+                        </h3>
+                        <AnalysisPill status={editorial.status} />
+                      </div>
+                      <p className="mt-2 text-sm leading-7 text-[var(--muted)]">{editorial.summary}</p>
+                      <div className="mt-4 space-y-3">
+                        {editorial.pricePoints.map((point) => (
+                          <div
+                            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/6 bg-white/85 px-4 py-3"
+                            key={`${editorial.id}-${point.label}`}
+                          >
+                            <div className="max-w-[70%]">
+                              <p className="text-sm font-semibold text-[var(--foreground)]">
+                                {point.label}
+                              </p>
+                              <p className="text-sm text-[var(--muted)]">{point.note}</p>
+                            </div>
+                            <div className="text-right">
+                              <strong className="block text-lg text-[var(--foreground)]">
+                                {formatCurrency(point.amount)}
+                              </strong>
+                              <span className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">
+                                {formatVat(point.vatMode)}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </article>
+
+              <article className="lg:col-span-2 rounded-[1.7rem] border border-black/7 bg-[var(--paper-strong)] p-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Imprentas en seguimiento
+                </p>
+                <div className="mt-5 space-y-4">
+                  {analysisRun.printShops.map((shop) => (
+                    <div className="rounded-3xl bg-white/75 p-4" key={shop.id}>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <h3 className="text-xl text-[var(--foreground)] [font-family:var(--font-display)]">
+                          {shop.name}
+                        </h3>
+                        <AnalysisPill status={shop.status} />
+                      </div>
+                      <p className="mt-2 text-sm leading-7 text-[var(--muted)]">{shop.summary}</p>
+                      <ul className="mt-4 space-y-2 text-sm leading-7 text-[var(--foreground)]">
+                        {shop.checks.map((check) => (
+                          <li key={`${shop.id}-${check}`}>• {check}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </article>
+
+              <article className="lg:col-span-4 rounded-[1.7rem] border border-black/7 bg-[var(--paper-strong)] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                      Promociones y alertas
+                    </p>
+                    <h3 className="mt-2 text-2xl text-[var(--foreground)] [font-family:var(--font-display)]">
+                      Monitoreadas por separado del precio base
+                    </h3>
+                  </div>
+                  <span className="rounded-full bg-[var(--ink)]/8 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--ink)]">
+                    {analysisRun.summary.warnings.length} advertencias
+                  </span>
+                </div>
+
+                <div className="mt-5 grid gap-4 xl:grid-cols-3">
+                  {analysisRun.promotions.map((promotion) => (
+                    <div className="rounded-3xl bg-white/75 p-4" key={promotion.id}>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-sm font-semibold text-[var(--foreground)]">
+                          {promotion.companyName}
+                        </p>
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                            promotion.status === "active"
+                              ? "bg-emerald-500/12 text-emerald-950"
+                              : promotion.status === "monitoring"
+                                ? "bg-amber-500/12 text-amber-950"
+                                : "bg-stone-900/6 text-stone-700"
+                          }`}
+                        >
+                          {promotion.status === "active"
+                            ? "Activa"
+                            : promotion.status === "monitoring"
+                              ? "Monitor"
+                              : "Sin promo"}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-sm font-semibold text-[var(--foreground)]">
+                        {promotion.title}
+                      </p>
+                      <p className="mt-2 text-sm leading-7 text-[var(--muted)]">{promotion.detail}</p>
+                    </div>
+                  ))}
+                </div>
+
+                {analysisRun.summary.warnings.length > 0 ? (
+                  <div className="mt-5 rounded-3xl border border-dashed border-amber-600/20 bg-amber-500/8 p-4">
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-950">
+                      Advertencias de la pasada
+                    </p>
+                    <ul className="mt-3 space-y-2 text-sm leading-7 text-amber-950">
+                      {analysisRun.summary.warnings.map((warning) => (
+                        <li key={warning}>• {warning}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </article>
+            </>
+          ) : null}
         </section>
       ) : null}
 
